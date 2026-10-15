@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalador N8N - DevClub</title>
+
+<!-- Fonte -->
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --c-white:#fff;
+    --c-gray:#94a3b8;
+    /* ---- Verde DevClub (troque aqui se tiver o hex oficial do brand book) ---- */
+    --c-green-1:#00e676;   /* verde principal */
+    --c-green-2:#4dffb0;   /* verde claro p/ gradiente */
+    --c-green-rgb:0,230,118; /* mesmo verde em RGB p/ sombras e brilhos */
+    --c-card:#0f192ce0;
+    --c-border:#2d3b67;
+  }
+
+  /* ----------  Fundo: foto + luz verde central-inferior  ---------- */
+  body{
+    margin:0;min-height:100vh;font-family:'IBM Plex Sans',sans-serif;color:var(--c-white);
+    background:#0f192c url("https://drukydmiscvqmizttgeo.supabase.co/storage/v1/object/public/instagram.profile.picture//2.jpg") center/cover fixed no-repeat;
+    display:flex;justify-content:center;align-items:center;overflow:hidden;position:relative
+  }
+  body::after{/* overlay radial */
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:radial-gradient(ellipse at 50% 80%,rgba(var(--c-green-rgb),.28)0%,rgba(15,25,44,.60)55%,rgba(15,25,44,.90)95%)
+  }
+  body::before{/* grade sutil */
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.12;
+    background-image:linear-gradient(transparent 39px,#24385d22 40px),
+                     linear-gradient(90deg,transparent 39px,#24385d22 40px);
+    background-size:80px 80px
+  }
+
+  /* ----------  Card central  ---------- */
+  .card{
+    position:relative;z-index:2;background:var(--c-card);
+    backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.08);
+    border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,.45);
+    width:95vw;max-width:480px;padding:48px 36px 52px;box-sizing:border-box;
+    display:flex;flex-direction:column;align-items:center;gap:26px
+  }
+
+  .card h1{
+    font-size:32px;font-weight:700;text-align:center;margin:0 0 6px;
+    line-height:1.25;letter-spacing:-.4px
+  }
+  .card p.sub{
+    font-size:18px;font-weight:400;text-align:center;color:var(--c-gray);
+    margin:0 0 8px
+  }
+
+  /* ----------  Inputs  ---------- */
+  .field{
+    width:100%;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    margin-top:8px;
+    box-sizing:border-box;
+  }
+
+  label{
+    font-size:16px;font-weight:600;color:var(--c-gray);text-align:left
+  }
+
+  input{
+    width:100%;
+    padding:18px 22px;
+    font-size:16px;
+    color:var(--c-white);
+    background:rgba(255,255,255,.04);
+    border-radius:14px;
+    border:1.6px solid rgba(255,255,255,.12);
+    transition:border-color .18s,background .18s;
+    box-sizing:border-box;
+    min-width:0; /* Permite que o input encolha se necessário */
+  }
+
+  input::placeholder{color:#5f6b8c}
+  input:focus{
+    outline:none;border-color:var(--c-green-1);background:rgba(255,255,255,.07)
+  }
+
+  /* ----------  Botão  ---------- */
+  .btn{
+    margin-top:20px;
+    width:100%;
+    padding:18px 0;
+    font-size:17px;
+    font-weight:700;
+    color:#04150c;
+    border:none;
+    border-radius:14px;
+    cursor:pointer;
+    background:linear-gradient(90deg,var(--c-green-1),var(--c-green-2) 95%);
+    box-shadow:0 8px 30px rgba(var(--c-green-rgb),.28);
+    opacity:.65;
+    pointer-events:none;
+    transition:opacity .18s,transform .15s,box-shadow .18s;
+    box-sizing:border-box;
+  }
+
+  .btn.enabled{opacity:1;pointer-events:auto}
+  .btn:hover.enabled{transform:translateY(-2px);box-shadow:0 12px 38px rgba(var(--c-green-rgb),.42)}
+
+  /* ----------  Mensagem de erro  ---------- */
+  .error{
+    width:100%;
+    font-size:14px;
+    color:#fca5a5;
+    text-align:left;
+    margin-top:6px;
+    display:none;
+    box-sizing:border-box;
+    word-wrap:break-word;
+  }
+
+  /* ----------  Responsivo  ---------- */
+  @media(max-width:480px){
+    .card{padding:36px 22px 44px}
+    .card h1{font-size:26px}
+    .card p.sub{font-size:16px}
+    input{padding:16px 18px;font-size:15px}
+    .btn{padding:16px 0;font-size:16px}
+  }
+
+  @media(max-width:320px){
+    .card{padding:24px 16px 32px}
+    input{padding:14px 16px;font-size:14px}
+    .btn{padding:14px 0;font-size:15px}
+  }
+</style>
+</head>
+
+<body>
+
+<!-- Tela 1: dados do projeto -->
+<form class="card" id="domainForm" onsubmit="return handleSubmit(event)">
+  <h1>Informe seus dados</h1>
+  <p class="sub">Preencha os campos abaixo para continuar</p>
+
+  <div class="field">
+    <label for="projectName">Nome do projeto:</label>
+    <input id="projectName" type="text" placeholder="n8n">
+  </div>
+
+  <div class="field">
+    <label for="domEditor">Domínio do editor:</label>
+    <input id="domEditor" type="text" placeholder="workflows.seudominio.com">
+  </div>
+
+  <div class="field">
+    <label for="domWebhook">Domínio do webhook:</label>
+    <input id="domWebhook" type="text" placeholder="webhook.seudominio.com">
+  </div>
+
+  <div class="error" id="errorMsg"></div>
+
+  <button class="btn" id="continueBtn">Continuar</button>
+</form>
+
+<!-- Tela 2: PostgreS e Redis -->
+<div class="card" id="step2" style="display:none;">
+  <h1>PostgreS e Redis</h1>
+  <p class="sub">Clique no botão abaixo para copiar e cole no seu EasyPanel</p>
+
+  <button class="btn enabled" id="copyBtn">Copiar Código</button>
+
+  <div class="error" id="copySuccess" style="color:#4ade80;display:none;">
+    ✓ Código copiado com sucesso!
+  </div>
+
+  <button class="btn" id="continueBtn2" style="display:none;">Continuar</button>
+</div>
+
+<!-- Tela 3: N8N -->
+<div class="card" id="step3" style="display:none;">
+  <h1>N8N</h1>
+  <p class="sub">Clique no botão abaixo para copiar e cole no seu EasyPanel</p>
+
+  <button class="btn enabled" id="copyBtn2">Copiar Código</button>
+
+  <div class="error" id="copySuccess2" style="color:#4ade80;display:none;">
+    ✓ Código copiado com sucesso!
+  </div>
+</div>
+
+<script>
+const projectNameInput = document.getElementById('projectName');
+const editorInput = document.getElementById('domEditor');
+const webhookInput= document.getElementById('domWebhook');
+const continueBtn = document.getElementById('continueBtn');
+const errorMsg    = document.getElementById('errorMsg');
+const step2       = document.getElementById('step2');
+const step3       = document.getElementById('step3');
+const copyBtn     = document.getElementById('copyBtn');
+const copyBtn2    = document.getElementById('copyBtn2');
+const copySuccess = document.getElementById('copySuccess');
+const copySuccess2= document.getElementById('copySuccess2');
+const continueBtn2= document.getElementById('continueBtn2');
+
+const domainRegex = /^[a-z0-9.-]+\.[a-z]{2,}$/i;
+let apiResponse = null;
+let userDomains = { editor: '', webhook: '' };
+let userProjectName = '';
+
+// Substitui o workflow do n8n: gera chave hex de 256 bits (só [0-9a-f], segura p/ env e Redis)
+// usando o gerador criptográfico do navegador. Nada sai da máquina do usuário.
+function key256(){
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(''); // 64 chars
+}
+
+function generateKeys(){
+  return {
+    senha_postgres:     key256(),
+    senha_redis:        key256(),
+    chave_criptografia: key256(),
+  };
+}
+
+function validate(){
+  const valid = projectNameInput.value.trim() && domainRegex.test(editorInput.value.trim()) && domainRegex.test(webhookInput.value.trim());
+  continueBtn.classList.toggle('enabled', !!valid);
+  errorMsg.style.display='none';
+}
+projectNameInput.addEventListener('input', validate);
+editorInput.addEventListener('input', validate);
+webhookInput.addEventListener('input', validate);
+
+function handleSubmit(e){
+  e.preventDefault();
+  const pn = projectNameInput.value.trim();
+  const ed = editorInput.value.trim();
+  const wh = webhookInput.value.trim();
+
+  if(!pn || !domainRegex.test(ed) || !domainRegex.test(wh)){
+      errorMsg.textContent='Por favor, preencha o nome do projeto e insira domínios válidos (ex: sub.dominio.com)';
+      errorMsg.style.display='block';
+      return false;
+  }
+
+  apiResponse = generateKeys();
+  userDomains = { editor: ed, webhook: wh };
+  userProjectName = pn;
+
+  // Esconder step 1 e mostrar step 2
+  document.getElementById('domainForm').style.display = 'none';
+  step2.style.display = 'flex';
+
+  return false;
+}
+
+function copyText(text, onDone){
+  const fallback = () => {
+    // Fallback para browsers que não suportam clipboard API
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    document.body.appendChild(textArea);
+    textArea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textArea);
+    onDone();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(onDone).catch(fallback);
+  } else {
+    fallback();
+  }
+}
+
+function showSuccess(el){
+  el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 3000);
+}
+
+function buildPostgresRedisCode(){
+  return {
+    "services": [
+      {
+        "type": "postgres",
+        "data": {
+          "projectName": userProjectName,
+          "serviceName": "n8n_postgres",
+          "image": "postgres:16",
+          "password": apiResponse.senha_postgres
+        }
+      },
+      {
+        "type": "redis",
+        "data": {
+          "projectName": userProjectName,
+          "serviceName": "redis_n8n",
+          "image": "redis:7",
+          "password": apiResponse.senha_redis
+        }
+      }
+    ]
+  };
+}
+
+function buildN8nEnv(){
+  return [
+    'DB_POSTGRESDB_DATABASE=$(PROJECT_NAME)',
+    'DB_POSTGRESDB_HOST=$(PROJECT_NAME)_n8n_postgres',
+    `DB_POSTGRESDB_PASSWORD=${apiResponse.senha_postgres}`,
+    'DB_POSTGRESDB_PORT=5432',
+    'DB_POSTGRESDB_USER=postgres',
+    'DB_TYPE=postgresdb',
+    'QUEUE_BULL_REDIS_HOST=$(PROJECT_NAME)_redis_n8n',
+    `QUEUE_BULL_REDIS_PASSWORD=${apiResponse.senha_redis}`,
+    'QUEUE_BULL_REDIS_PORT=6379',
+    'EXECUTIONS_MODE=queue',
+    'EXECUTIONS_DATA_MAX_AGE=336',
+    'EXECUTIONS_DATA_PRUNE=true',
+    'GENERIC_TIMEZONE=America/Sao_Paulo',
+    'N8N_DIAGNOSTICS_ENABLED=false',
+    `N8N_EDITOR_BASE_URL=https://${userDomains.editor}/`,
+    `N8N_ENCRYPTION_KEY=${apiResponse.chave_criptografia}`,
+    `N8N_HOST=${userDomains.editor}`,
+    'N8N_PROTOCOL=https',
+    'NODE_ENV=production',
+    'NODE_FUNCTION_ALLOW_EXTERNAL=moment,lodash,moment-with-locales',
+    'N8N_LOG_LEVEL=debug',
+    'N8N_LOG_OUTPUT=file,console',
+    'N8N_LOG_FILE_LOCATION=/home/node/.n8n/logs/n8n-01.log',
+    'TZ=America/Sao_Paulo',
+    `WEBHOOK_URL=https://${userDomains.webhook}/`,
+  ].join('\r\n');
+}
+
+function n8nApp(serviceName, command, domain){
+  const data = {
+    "projectName": userProjectName,
+    "serviceName": serviceName,
+    "source": {
+      "type": "image",
+      "image": "n8nio/n8n:latest"
+    },
+    "env": buildN8nEnv(),
+    "deploy": {
+      "replicas": 1,
+      "command": command,
+      "zeroDowntime": true
+    }
+  };
+  if (domain) {
+    data.domains = [
+      {
+        "host": domain,
+        "https": true,
+        "port": 5678,
+        "path": "/",
+        "wildcard": false
+      }
+    ];
+  }
+  data.mounts = [
+    {
+      "type": "volume",
+      "name": "data",
+      "mountPath": "/home/node/.n8n"
+    }
+  ];
+  return { "type": "app", "data": data };
+}
+
+function buildN8nCode(){
+  return {
+    "services": [
+      n8nApp("n8n_editor",  "n8n start",                  userDomains.editor),
+      n8nApp("n8n_webhook", "n8n webhook",                userDomains.webhook),
+      n8nApp("n8n_worker",  "n8n worker --concurrency=5", null),
+    ]
+  };
+}
+
+function copyCode(){
+  if (!apiResponse) return;
+  copyText(JSON.stringify(buildPostgresRedisCode(), null, 2), () => {
+    showSuccess(copySuccess);
+    continueBtn2.style.display = 'block'; // Mostrar botão continuar
+    continueBtn2.classList.add('enabled'); // Habilitar botão
+  });
+}
+
+function copyCode2(){
+  if (!apiResponse || !userDomains.editor || !userDomains.webhook) return;
+  copyText(JSON.stringify(buildN8nCode(), null, 2), () => showSuccess(copySuccess2));
+}
+
+copyBtn.addEventListener('click', copyCode);
+continueBtn2.addEventListener('click', function(){
+  // Esconder step 2 e mostrar step 3
+  step2.style.display = 'none';
+  step3.style.display = 'flex';
+});
+copyBtn2.addEventListener('click', copyCode2);
+</script>
+</body>
+</html>
