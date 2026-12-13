@@ -25,7 +25,8 @@
   body{
     margin:0;min-height:100vh;font-family:'IBM Plex Sans',sans-serif;color:var(--c-white);
     background:#0f192c url("https://drukydmiscvqmizttgeo.supabase.co/storage/v1/object/public/instagram.profile.picture//2.jpg") center/cover fixed no-repeat;
-    display:flex;justify-content:center;align-items:center;overflow:hidden;position:relative
+    display:flex;justify-content:center;align-items:center;overflow-x:hidden;position:relative;
+    padding:24px 0;box-sizing:border-box /* telas mais altas que a janela podem rolar */
   }
   body::after{/* overlay radial */
     content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
@@ -122,6 +123,19 @@
     word-wrap:break-word;
   }
 
+  /* ----------  Chaves geradas  ---------- */
+  .keys{width:100%;display:flex;flex-direction:column;gap:12px}
+  .key{
+    width:100%;box-sizing:border-box;padding:12px 14px;border-radius:12px;
+    background:rgba(255,255,255,.04);border:1.6px solid rgba(255,255,255,.12);
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;word-break:break-all
+  }
+  .alert{
+    width:100%;box-sizing:border-box;padding:14px 16px;border-radius:12px;font-size:14px;line-height:1.5;
+    background:rgba(250,204,21,.08);border-left:3px solid #facc15;color:#fde68a
+  }
+  .btn.secondary{background:transparent;color:var(--c-white);box-shadow:none;border:1.6px solid rgba(255,255,255,.18)}
+
   /* ----------  Responsivo  ---------- */
   @media(max-width:480px){
     .card{padding:36px 22px 44px}
@@ -161,12 +175,42 @@
     <input id="domWebhook" type="text" placeholder="webhook.seudominio.com">
   </div>
 
+  <div class="field">
+    <label for="n8nVersion">Versão do n8n:</label>
+    <input id="n8nVersion" type="text" value="3.4.4" placeholder="3.4.4">
+  </div>
+
   <div class="error" id="errorMsg"></div>
 
   <button class="btn" id="continueBtn">Continuar</button>
 </form>
 
-<!-- Tela 2: PostgreS e Redis -->
+<!-- Tela 2: chaves geradas -->
+<div class="card" id="stepKeys" style="display:none;">
+  <h1>Guarde suas chaves</h1>
+  <p class="sub">Elas foram geradas no seu navegador e não foram enviadas para nenhum servidor</p>
+
+  <div class="alert">
+    A <strong>chave de criptografia</strong> protege todas as credenciais salvas no n8n.
+    Sem ela, um backup do banco não recupera as credenciais. Salve as três chaves
+    num gerenciador de senhas antes de continuar.
+  </div>
+
+  <div class="keys">
+    <div class="field"><label>Chave de criptografia do n8n:</label><div class="key" id="keyEnc"></div></div>
+    <div class="field"><label>Senha do Postgres:</label><div class="key" id="keyPg"></div></div>
+    <div class="field"><label>Senha do Redis:</label><div class="key" id="keyRedis"></div></div>
+  </div>
+
+  <button class="btn enabled secondary" id="copyKeysBtn">Copiar as três chaves</button>
+  <div class="error" id="copyKeysSuccess" style="color:#4ade80;display:none;">
+    ✓ Chaves copiadas!
+  </div>
+
+  <button class="btn enabled" id="keysContinueBtn">Já guardei, continuar</button>
+</div>
+
+<!-- Tela 3: PostgreS e Redis -->
 <div class="card" id="step2" style="display:none;">
   <h1>PostgreS e Redis</h1>
   <p class="sub">Clique no botão abaixo para copiar e cole no seu EasyPanel</p>
@@ -180,7 +224,7 @@
   <button class="btn" id="continueBtn2" style="display:none;">Continuar</button>
 </div>
 
-<!-- Tela 3: N8N -->
+<!-- Tela 4: N8N -->
 <div class="card" id="step3" style="display:none;">
   <h1>N8N</h1>
   <p class="sub">Clique no botão abaixo para copiar e cole no seu EasyPanel</p>
@@ -205,11 +249,21 @@ const copyBtn2    = document.getElementById('copyBtn2');
 const copySuccess = document.getElementById('copySuccess');
 const copySuccess2= document.getElementById('copySuccess2');
 const continueBtn2= document.getElementById('continueBtn2');
+const versionInput= document.getElementById('n8nVersion');
+const stepKeys    = document.getElementById('stepKeys');
 
-const domainRegex = /^[a-z0-9.-]+\.[a-z]{2,}$/i;
+const domainRegex  = /^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/;
+const projectRegex = /^[a-z0-9][a-z0-9_-]*$/;      // padrão de nome aceito pelo Easypanel
+const versionRegex = /^\d+\.\d+\.\d+$/;            // versão fixa, ex.: 3.4.4 (evita "latest")
 let apiResponse = null;
 let userDomains = { editor: '', webhook: '' };
 let userProjectName = '';
+let userVersion = '';
+
+// Aceita "https://sub.dominio.com/" e devolve "sub.dominio.com"
+function cleanDomain(v){
+  return v.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+}
 
 // Substitui o workflow do n8n: gera chave hex de 256 bits (só [0-9a-f], segura p/ env e Redis)
 // usando o gerador criptográfico do navegador. Nada sai da máquina do usuário.
@@ -227,33 +281,49 @@ function generateKeys(){
 }
 
 function validate(){
-  const valid = projectNameInput.value.trim() && domainRegex.test(editorInput.value.trim()) && domainRegex.test(webhookInput.value.trim());
+  const valid = projectNameInput.value.trim()
+    && domainRegex.test(cleanDomain(editorInput.value))
+    && domainRegex.test(cleanDomain(webhookInput.value))
+    && versionRegex.test(versionInput.value.trim());
   continueBtn.classList.toggle('enabled', !!valid);
   errorMsg.style.display='none';
 }
 projectNameInput.addEventListener('input', validate);
 editorInput.addEventListener('input', validate);
 webhookInput.addEventListener('input', validate);
+versionInput.addEventListener('input', validate);
+
+function showError(msg){
+  errorMsg.textContent = msg;
+  errorMsg.style.display = 'block';
+  return false;
+}
 
 function handleSubmit(e){
   e.preventDefault();
-  const pn = projectNameInput.value.trim();
-  const ed = editorInput.value.trim();
-  const wh = webhookInput.value.trim();
+  const pn = projectNameInput.value.trim().toLowerCase();
+  const ed = cleanDomain(editorInput.value);
+  const wh = cleanDomain(webhookInput.value);
+  const vs = versionInput.value.trim();
 
-  if(!pn || !domainRegex.test(ed) || !domainRegex.test(wh)){
-      errorMsg.textContent='Por favor, preencha o nome do projeto e insira domínios válidos (ex: sub.dominio.com)';
-      errorMsg.style.display='block';
-      return false;
-  }
+  if(!projectRegex.test(pn))   return showError('Nome do projeto inválido: use letras minúsculas, números, - ou _ (ex: n8n)');
+  if(!domainRegex.test(ed))    return showError('Domínio do editor inválido (ex: workflows.seudominio.com)');
+  if(!domainRegex.test(wh))    return showError('Domínio do webhook inválido (ex: webhook.seudominio.com)');
+  if(ed === wh)                return showError('Use domínios diferentes para o editor e o webhook');
+  if(!versionRegex.test(vs))   return showError('Versão inválida: use o formato 3.4.4');
 
   apiResponse = generateKeys();
   userDomains = { editor: ed, webhook: wh };
   userProjectName = pn;
+  userVersion = vs;
 
-  // Esconder step 1 e mostrar step 2
+  document.getElementById('keyEnc').textContent   = apiResponse.chave_criptografia;
+  document.getElementById('keyPg').textContent    = apiResponse.senha_postgres;
+  document.getElementById('keyRedis').textContent = apiResponse.senha_redis;
+
+  // Esconder step 1 e mostrar a tela das chaves
   document.getElementById('domainForm').style.display = 'none';
-  step2.style.display = 'flex';
+  stepKeys.style.display = 'flex';
 
   return false;
 }
@@ -317,6 +387,8 @@ function buildN8nEnv(){
     'QUEUE_BULL_REDIS_HOST=$(PROJECT_NAME)_redis_n8n',
     `QUEUE_BULL_REDIS_PASSWORD=${apiResponse.senha_redis}`,
     'QUEUE_BULL_REDIS_PORT=6379',
+    'QUEUE_HEALTH_CHECK_ACTIVE=true',           // health check do worker
+    'OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS=true', // testes do editor também rodam no worker
     'EXECUTIONS_MODE=queue',
     'EXECUTIONS_DATA_MAX_AGE=336',
     'EXECUTIONS_DATA_PRUNE=true',
@@ -326,9 +398,11 @@ function buildN8nEnv(){
     `N8N_ENCRYPTION_KEY=${apiResponse.chave_criptografia}`,
     `N8N_HOST=${userDomains.editor}`,
     'N8N_PROTOCOL=https',
+    'N8N_PROXY_HOPS=1',                          // n8n atrás do proxy do Easypanel
+    'N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE=true', // nós comunitários como ferramenta do AI Agent
     'NODE_ENV=production',
     'NODE_FUNCTION_ALLOW_EXTERNAL=moment,lodash,moment-with-locales',
-    'N8N_LOG_LEVEL=debug',
+    'N8N_LOG_LEVEL=info',
     'N8N_LOG_OUTPUT=file,console',
     'N8N_LOG_FILE_LOCATION=/home/node/.n8n/logs/n8n-01.log',
     'TZ=America/Sao_Paulo',
@@ -342,7 +416,7 @@ function n8nApp(serviceName, command, domain){
     "serviceName": serviceName,
     "source": {
       "type": "image",
-      "image": "n8nio/n8n:latest"
+      "image": `n8nio/n8n:${userVersion}`
     },
     "env": buildN8nEnv(),
     "deploy": {
@@ -395,6 +469,19 @@ function copyCode2(){
   if (!apiResponse || !userDomains.editor || !userDomains.webhook) return;
   copyText(JSON.stringify(buildN8nCode(), null, 2), () => showSuccess(copySuccess2));
 }
+
+document.getElementById('copyKeysBtn').addEventListener('click', function(){
+  if (!apiResponse) return;
+  const text = `Projeto: ${userProjectName}\n`
+    + `N8N_ENCRYPTION_KEY: ${apiResponse.chave_criptografia}\n`
+    + `Senha Postgres: ${apiResponse.senha_postgres}\n`
+    + `Senha Redis: ${apiResponse.senha_redis}`;
+  copyText(text, () => showSuccess(document.getElementById('copyKeysSuccess')));
+});
+document.getElementById('keysContinueBtn').addEventListener('click', function(){
+  stepKeys.style.display = 'none';
+  step2.style.display = 'flex';
+});
 
 copyBtn.addEventListener('click', copyCode);
 continueBtn2.addEventListener('click', function(){
