@@ -2,7 +2,7 @@
 
 Página estática que gera os schemas do Easypanel para subir o n8n em **queue mode**:
 
-- **Postgres 16** (`n8n_postgres`) e **Redis 7** (`redis_n8n`)
+- **Postgres 17** (`n8n_postgres`) e **Redis 7** (`redis_n8n`)
 - **n8n** em três serviços: `n8n_editor` (editor), `n8n_webhook` (recebe webhooks) e `n8n_worker` (executa a fila)
 
 As senhas do Postgres e do Redis e a chave de criptografia do n8n são geradas **no navegador** de quem usa a página, com `crypto.getRandomValues()`. Nenhum dado é enviado para servidor algum, então não existe backend para configurar.
@@ -29,12 +29,18 @@ Os dois domínios precisam apontar para o IP da VPS antes da instalação.
 
 A página usa uma versão fixa (padrão `3.4.4`) em vez de `latest`. Desde dezembro de 2026, as tags `latest` e `stable` do Docker Hub apontam para o n8n v3, e uma reimplantação com `latest` pode atualizar a instância sem aviso. Para atualizar, troque a tag da imagem nos três serviços n8n, sempre para a mesma versão.
 
+No n8n v3, as execuções manuais (testes feitos pelo editor) sempre rodam no worker em queue mode, por isso a variável `OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS` não é mais gerada: ela foi removida no v3.
+
+## Versão do Postgres
+
+Novas instalações usam o Postgres 17. Não troque a imagem de um Postgres 16 que já está rodando para a 17: a mudança de versão principal exige migrar os dados (dump e restauração, ou `pg_upgrade`), e trocar só a imagem impede o banco de subir.
+
 ## Variáveis de ambiente geradas
 
 | Grupo | Variáveis |
 |---|---|
 | Banco | `DB_TYPE`, `DB_POSTGRESDB_*` |
-| Fila | `EXECUTIONS_MODE=queue`, `QUEUE_BULL_REDIS_*`, `QUEUE_HEALTH_CHECK_ACTIVE`, `OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS` |
+| Fila | `EXECUTIONS_MODE=queue`, `QUEUE_BULL_REDIS_*`, `QUEUE_HEALTH_CHECK_ACTIVE` |
 | Execuções | `EXECUTIONS_DATA_PRUNE`, `EXECUTIONS_DATA_MAX_AGE=336` (14 dias) |
 | Domínios | `N8N_HOST`, `N8N_PROTOCOL`, `N8N_EDITOR_BASE_URL`, `WEBHOOK_URL`, `N8N_PROXY_HOPS=1` |
 | Segurança | `N8N_ENCRYPTION_KEY`, `N8N_DIAGNOSTICS_ENABLED=false` |
