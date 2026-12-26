@@ -359,7 +359,7 @@ function buildPostgresRedisCode(){
         "data": {
           "projectName": userProjectName,
           "serviceName": "n8n_postgres",
-          "image": "postgres:16",
+          "image": "postgres:17",
           "password": apiResponse.senha_postgres
         }
       },
@@ -388,7 +388,6 @@ function buildN8nEnv(){
     `QUEUE_BULL_REDIS_PASSWORD=${apiResponse.senha_redis}`,
     'QUEUE_BULL_REDIS_PORT=6379',
     'QUEUE_HEALTH_CHECK_ACTIVE=true',           // health check do worker
-    'OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS=true', // testes do editor também rodam no worker
     'EXECUTIONS_MODE=queue',
     'EXECUTIONS_DATA_MAX_AGE=336',
     'EXECUTIONS_DATA_PRUNE=true',
